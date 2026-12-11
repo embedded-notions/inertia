@@ -1,0 +1,595 @@
+# FUN ZERO ONE
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#f4f4f2">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>FUN ZERO ONE — BLE Task Tracker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      background: #f4f4f2;
+      color: #222;
+      margin: 0;
+      padding: 20px;
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(300px, 1fr));
+      gap: 20px;
+      max-width: 1240px;
+      margin: 0 auto;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .dashboard-grid { grid-template-columns: repeat(2, minmax(300px, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #ddd;
+      padding: 22px;
+      width: 100%;
+    }
+    .brand { font-size: 11px; letter-spacing: 2px; color: #777; text-transform: uppercase; font-weight: bold; }
+    h1 { font-family: sans-serif; font-size: 22px; margin: 4px 0 20px 0; letter-spacing: 0.5px; }
+    .status-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #e0e0e0;
+      padding: 12px;
+      margin-bottom: 24px;
+      font-family: sans-serif;
+      font-size: 14px;
+      gap: 8px;
+    }
+    .dot { height: 8px; width: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; background: #bbb; }
+    .dot.online { background: #10b981; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .section-label { font-size: 11px; letter-spacing: 1.5px; color: #666; text-transform: uppercase; }
+    .project-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #eee;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      gap: 8px;
+    }
+    .project-info { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .project-num { color: #999; margin-right: 10px; font-size: 12px; }
+    .btn-group { display: flex; gap: 4px; flex-shrink: 0; }
+    .add-row { display: flex; gap: 8px; margin: 16px 0 24px 0; }
+    input[type="text"] {
+      flex: 1; min-width: 0; padding: 10px; border: 1px solid #ddd;
+      font-family: 'Courier New', monospace; font-size: 13px;
+    }
+    button {
+      font-family: 'Courier New', monospace;
+      font-weight: bold;
+      cursor: pointer;
+      border: 1px solid #ddd;
+      background: #fff;
+      padding: 8px 14px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    button.primary { background: #0066ff; color: #fff; border: none; }
+    button.primary:hover { background: #0052cc; }
+    button.disconnect { background: #dc2626; color: #fff; border: none; }
+    button.disconnect:hover { background: #b91c1c; }
+    button.edit { color: #555; font-size: 11px; padding: 5px 8px; }
+    button.edit:hover { background: #fef3c7; color: #b45309; }
+    button.remove { color: #555; font-size: 11px; padding: 5px 8px; }
+    button.remove:hover { background: #fee2e2; color: #b91c1c; }
+    button.reset-btn { font-size: 10px; padding: 4px 8px; color: #666; }
+    button.reset-btn:hover { background: #fee2e2; color: #b91c1c; }
+
+    .log-box {
+      border: 1px solid #e0e0e0;
+      background: #fafafa;
+      height: 120px;
+      overflow-y: auto;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #444;
+    }
+    .browser-note { font-family: sans-serif; font-size: 11px; color: #888; margin-top: 12px; text-align: center; }
+
+    /* --- WEEKLY OVERVIEW --- */
+    .weekly-stats {
+      display: flex; justify-content: space-between; border: 1px solid #eee;
+      padding: 10px 14px; margin-bottom: 18px; background: #fafafa;
+    }
+    .stat-block span { display: block; font-size: 10px; color: #777; margin-bottom: 2px; }
+    .stat-block strong { font-size: 15px; color: #111; }
+    .week-chart {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      height: 220px; padding-top: 20px; border-bottom: 1px solid #e0e0e0; gap: 6px;
+    }
+    .day-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+    .bar-val { font-size: 10px; color: #666; margin-bottom: 4px; }
+    .bar { width: 100%; max-width: 28px; background: #cbd5e1; min-height: 4px; transition: height 0.3s ease; }
+    .bar.today { background: #0066ff; }
+    .day-labels { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; }
+    .day-label { flex: 1; text-align: center; font-size: 11px; color: #666; }
+    .day-label.today { font-weight: bold; color: #0066ff; }
+
+    /* --- DAILY TIME RECEIPT --- */
+    .receipt-wrapper { display: flex; flex-direction: column; align-items: center; width: 100%; padding-top: 8px; }
+    .receipt {
+      background: #fffdf9; width: 100%; max-width: 340px; padding: 28px 24px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08); position: relative; color: #1a1a1a;
+    }
+    .receipt::before, .receipt::after {
+      content: ""; position: absolute; left: 0; width: 100%; height: 8px;
+      background: linear-gradient(-45deg, #fffdf9 4px, transparent 0), linear-gradient(45deg, #fffdf9 4px, transparent 0);
+      background-size: 8px 8px;
+    }
+    .receipt::before { top: -8px; }
+    .receipt::after { bottom: -8px; transform: rotate(180deg); }
+    .receipt-title { font-family: Georgia, serif; font-size: 26px; text-align: center; margin: 0 0 18px 0; font-weight: normal; }
+    .meta-row { display: flex; justify-content: space-between; font-size: 11px; color: #555; margin-bottom: 4px; }
+    .divider { border-top: 1px dashed #999; margin: 14px 0; }
+    .item-row { display: flex; justify-content: space-between; font-size: 13px; margin: 10px 0; font-weight: bold; gap: 8px; }
+    .item-name { word-break: break-word; }
+    .summary-row { display: flex; justify-content: space-between; font-size: 11px; color: #444; margin: 6px 0; }
+    .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin: 14px 0; }
+    .quote { text-align: center; font-style: italic; font-size: 11px; color: #555; margin: 16px 0 8px 0; }
+    .footer-brand { text-align: center; font-size: 9px; letter-spacing: 1px; color: #777; text-transform: uppercase; }
+    .download-btn { margin-top: 22px; background: #222; color: #fff; border: none; padding: 10px 20px; }
+    .download-btn:hover { background: #000; }
+  </style>
+</head>
+<body>
+
+  <div class="dashboard-grid">
+    <!-- COLUMN 1: MANAGER -->
+    <div class="panel">
+      <div class="brand">FUN ZERO ONE</div>
+      <h1>TASK TRACKER</h1>
+
+      <div class="status-box">
+        <div><span class="dot" id="statusDot"></span><span id="statusText">Bluetooth Off</span></div>
+        <button type="button" class="primary" id="connectBtn">CONNECT BLE</button>
+      </div>
+
+      <div class="section-header">
+        <div class="section-label">PROJECTS</div>
+        <button type="button" class="reset-btn" id="resetBtn">RESET DAY</button>
+      </div>
+      <div id="projectList"></div>
+
+      <div class="add-row">
+        <input type="text" id="newProjInput" placeholder="Project name (max 23 chars)" maxlength="23">
+        <button type="button" class="primary" id="addBtn">ADD</button>
+      </div>
+
+      <div class="section-label" style="margin-bottom: 8px;">ACTIVITY LOG</div>
+      <div class="log-box" id="activityLog"></div>
+      <div class="browser-note">Works on Laptop & Android Chrome via Bluetooth</div>
+    </div>
+
+    <!-- COLUMN 2: WEEKLY OVERVIEW -->
+    <div class="panel">
+      <div class="section-header">
+        <div class="section-label">WEEKLY OVERVIEW (7 DAYS)</div>
+        <button type="button" class="reset-btn" id="clearWeekBtn">CLEAR HISTORY</button>
+      </div>
+
+      <div class="weekly-stats">
+        <div class="stat-block">
+          <span>7-DAY TOTAL</span>
+          <strong id="weekTotal">00:00:00</strong>
+        </div>
+        <div class="stat-block" style="text-align: right;">
+          <span>DAILY AVERAGE</span>
+          <strong id="weekAvg">00:00:00</strong>
+        </div>
+      </div>
+
+      <div class="week-chart" id="weekChart"></div>
+      <div class="day-labels" id="weekLabels"></div>
+    </div>
+
+    <!-- COLUMN 3: DAILY TIME RECEIPT -->
+    <div class="receipt-wrapper">
+      <div class="receipt" id="receiptCard">
+        <h2 class="receipt-title">Daily Time Receipt</h2>
+        <div class="meta-row"><span id="rDate">-- --- ----</span><span id="rDay">---</span></div>
+        <div class="meta-row"><span>GENERATED</span><span id="rTime">--:--</span></div>
+        <div class="divider"></div>
+        <div id="receiptItems"></div>
+        <div class="divider"></div>
+        <div class="summary-row"><span>PROJECTS</span><span id="rCount">0</span></div>
+        <div class="summary-row"><span>LONGEST TRACKED PROJECT</span><span id="rLongest">-</span></div>
+        <div class="divider"></div>
+        <div class="total-row"><span>TOTAL</span><span id="rTotal">00:00:00</span></div>
+        <div class="divider"></div>
+        <div class="quote">Do more of what you love!</div>
+        <div class="footer-brand">PRINTED WITH FUN ZERO ONE TASK TRACKER</div>
+      </div>
+      <button type="button" class="download-btn" id="downloadBtn">DOWNLOAD PNG</button>
+    </div>
+  </div>
+
+  <script>
+    const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+    const TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+    const STORAGE_KEY  = 'fzo_weekly_history';
+    const PROJECTS_KEY = 'fzo_saved_projects';
+
+    function loadSavedProjects() {
+      try {
+        const raw = localStorage.getItem(PROJECTS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return [
+        { name: "Coding", seconds: 0 },
+        { name: "Workout", seconds: 0 },
+        { name: "Reading", seconds: 0 },
+        { name: "Research", seconds: 0 }
+      ];
+    }
+
+    function saveProjectsCache() {
+      try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); } catch (e) {}
+    }
+
+    let projects = loadSavedProjects();
+    let bleDevice = null;
+    let rxChar = null;
+    let txChar = null;
+    let isConnected = false;
+    let bleBuffer = '';
+
+    function getTodayKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() - offsetDays);
+      return d.toISOString().split('T')[0];
+    }
+
+    function formatTime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function formatShortHours(sec) {
+      if (sec === 0) return '0h';
+      const hrs = sec / 3600;
+      return hrs >= 1 ? hrs.toFixed(1) + 'h' : Math.round(sec / 60) + 'm';
+    }
+
+    function logMsg(text) {
+      const box = document.getElementById('activityLog');
+      const now = new Date().toTimeString().split(' ')[0];
+      const div = document.createElement('div');
+      div.textContent = now + ' - ' + text;
+      box.appendChild(div);
+      while (box.children.length > 60) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function loadHistory() {
+      try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+      return {};
+    }
+
+    function renderWeeklyOverview(totalSecondsToday) {
+      const history = loadHistory();
+      history[getTodayKey(0)] = totalSecondsToday;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); } catch (e) {}
+
+      const shortDays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      let last7 = [];
+      let weekTotalSec = 0;
+
+      for (let i = 6; i >= 0; i--) {
+        const key = getTodayKey(i);
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const sec = history[key] || 0;
+        weekTotalSec += sec;
+        last7.push({ label: shortDays[d.getDay()], seconds: sec, isToday: i === 0 });
+      }
+
+      const maxSec = Math.max(...last7.map(d => d.seconds), 3600);
+      const chartEl = document.getElementById('weekChart');
+      const labelsEl = document.getElementById('weekLabels');
+      chartEl.innerHTML = '';
+      labelsEl.innerHTML = '';
+
+      last7.forEach(day => {
+        const pct = Math.round((day.seconds / maxSec) * 100);
+        const col = document.createElement('div');
+        col.className = 'day-col';
+        col.innerHTML = '<div class="bar-val">' + formatShortHours(day.seconds) + '</div>' +
+                        '<div class="bar' + (day.isToday ? ' today' : '') + '" style="height: ' + Math.max(pct, 4) + '%;"></div>';
+        chartEl.appendChild(col);
+
+        const lbl = document.createElement('div');
+        lbl.className = 'day-label' + (day.isToday ? ' today' : '');
+        lbl.textContent = day.isToday ? 'TODAY' : day.label;
+        labelsEl.appendChild(lbl);
+      });
+
+      document.getElementById('weekTotal').textContent = formatTime(weekTotalSec);
+      document.getElementById('weekAvg').textContent = formatTime(Math.round(weekTotalSec / 7));
+    }
+
+    function renderAll() {
+      saveProjectsCache();
+
+      const listEl = document.getElementById('projectList');
+      listEl.innerHTML = '';
+      projects.forEach((p, i) => {
+        const row = document.createElement('div');
+        row.className = 'project-row';
+
+        const info = document.createElement('div');
+        info.className = 'project-info';
+        info.innerHTML = '<span class="project-num">' + String(i + 1).padStart(2, '0') + '</span><strong>' + p.name + '</strong>';
+        row.appendChild(info);
+
+        const btnGroup = document.createElement('div');
+        btnGroup.className = 'btn-group';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'edit';
+        editBtn.textContent = 'EDIT';
+        editBtn.onclick = () => editProject(i);
+        btnGroup.appendChild(editBtn);
+
+        const remBtn = document.createElement('button');
+        remBtn.type = 'button';
+        remBtn.className = 'remove';
+        remBtn.textContent = 'REMOVE';
+        remBtn.onclick = () => removeProject(i);
+        btnGroup.appendChild(remBtn);
+
+        row.appendChild(btnGroup);
+        listEl.appendChild(row);
+      });
+
+      const now = new Date();
+      const months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+      const days = ["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"];
+      document.getElementById('rDate').textContent = String(now.getDate()).padStart(2,'0') + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+      document.getElementById('rDay').textContent = days[now.getDay()];
+      document.getElementById('rTime').textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+      let totalSec = 0;
+      let longest = { name: "-", seconds: -1 };
+      const itemsEl = document.getElementById('receiptItems');
+      itemsEl.innerHTML = '';
+
+      projects.forEach((p, i) => {
+        totalSec += p.seconds;
+        if (p.seconds > longest.seconds) longest = p;
+        const itemRow = document.createElement('div');
+        itemRow.className = 'item-row';
+        itemRow.innerHTML = '<span class="item-name">' + (i + 1) + '. ' + p.name + '</span><span>' + formatTime(p.seconds) + '</span>';
+        itemsEl.appendChild(itemRow);
+      });
+
+      document.getElementById('rCount').textContent = projects.length;
+      document.getElementById('rLongest').textContent = longest.seconds > 0 ? longest.name.toUpperCase() : "-";
+      document.getElementById('rTotal').textContent = formatTime(totalSec);
+
+      renderWeeklyOverview(totalSec);
+    }
+
+    function addProject() {
+      const input = document.getElementById('newProjInput');
+      const name = input.value.trim();
+      if (!name) return;
+      projects.push({ name: name, seconds: 0 });
+      input.value = '';
+      logMsg('Added: ' + name);
+      sendBLECommand('ADD:' + name);
+      renderAll();
+    }
+
+    function editProject(index) {
+      const oldName = projects[index].name;
+      const newName = prompt('Rename project (max 23 chars):', oldName);
+      if (!newName || !newName.trim()) return;
+      const cleanName = newName.trim().substring(0, 23);
+      projects[index].name = cleanName;
+      logMsg('Renamed: ' + oldName + ' -> ' + cleanName);
+      sendBLECommand('EDIT:' + index + ':' + cleanName);
+      renderAll();
+    }
+
+    function removeProject(index) {
+      const removed = projects[index].name;
+      projects.splice(index, 1);
+      logMsg('Removed: ' + removed);
+      sendBLECommand('DEL:' + index);
+      renderAll();
+    }
+
+    function resetTimers() {
+      if (!confirm('Reset today\'s project timers to 00:00:00?')) return;
+      projects.forEach(p => p.seconds = 0);
+      logMsg('Reset today\'s timers to 00:00:00');
+      sendBLECommand('RESET');
+      renderAll();
+    }
+
+    function clearWeeklyHistory() {
+      if (!confirm('Clear all saved 7-day history?')) return;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({}));
+      logMsg('Cleared weekly history');
+      renderAll();
+    }
+
+    // --- WEB BLUETOOTH (BLE) CONNECTION ---
+    function setConnectedUI(connected) {
+      isConnected = connected;
+      const dot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const btn = document.getElementById('connectBtn');
+
+      if (connected) {
+        dot.classList.add('online');
+        statusText.textContent = "BLE Connected";
+        btn.textContent = "DISCONNECT";
+        btn.className = "disconnect";
+      } else {
+        dot.classList.remove('online');
+        statusText.textContent = "Disconnected";
+        btn.textContent = "CONNECT BLE";
+        btn.className = "primary";
+      }
+    }
+
+    async function toggleBLE() {
+      if (isConnected) {
+        if (bleDevice && bleDevice.gatt.connected) {
+          bleDevice.gatt.disconnect();
+        }
+        setConnectedUI(false);
+        logMsg("Disconnected Bluetooth.");
+        return;
+      }
+
+      if (!navigator.bluetooth) {
+        logMsg("ERROR: Web Bluetooth not supported.");
+        alert("Please open this HTTPS link in Chrome on Android, Windows, or Mac.");
+        return;
+      }
+
+      try {
+        logMsg("Scanning for FUN ZERO ONE...");
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'FUN ZERO ONE' }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          setConnectedUI(false);
+          logMsg("ESP32 Bluetooth disconnected.");
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        rxChar = await service.getCharacteristic(RX_UUID);
+        txChar = await service.getCharacteristic(TX_UUID);
+
+        await txChar.startNotifications();
+        txChar.addEventListener('characteristicvaluechanged', handleBLEData);
+
+        setConnectedUI(true);
+        logMsg("Connected wirelessly via BLE!");
+        setTimeout(() => sendBLECommand("SYNC"), 300);
+      } catch (err) {
+        logMsg("BLE Error: " + err.message);
+      }
+    }
+
+    function handleBLEData(event) {
+      const decoder = new TextDecoder();
+      bleBuffer += decoder.decode(event.target.value);
+      let lines = bleBuffer.split('\n');
+      bleBuffer = lines.pop();
+
+      for (let line of lines) {
+        line = line.trim();
+        if (line.startsWith('DATA:')) {
+          const pairs = line.replace('DATA:', '').split(',').filter(Boolean);
+          if (pairs.length > 0) {
+            projects = pairs.map(pair => {
+              const parts = pair.split('=');
+              return { name: parts[0] || 'Task', seconds: parseInt(parts[1], 10) || 0 };
+            });
+            renderAll();
+          }
+        } else if (line.length > 0) {
+          logMsg(line);
+        }
+      }
+    }
+
+    async function sendBLECommand(cmd) {
+      if (!rxChar || !isConnected) return;
+      try {
+        const encoder = new TextEncoder();
+        await rxChar.writeValue(encoder.encode(cmd + '\n'));
+      } catch (err) {
+        logMsg('BLE Send error: ' + err.message);
+      }
+    }
+
+    // --- OFFLINE RECEIPT PNG DOWNLOAD ---
+    function downloadReceipt() {
+      const c = document.createElement('canvas');
+      const w = 680, h = 460 + (projects.length * 46);
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fffdf9'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#1a1a1a'; ctx.textAlign = 'center';
+      ctx.font = '38px Georgia, serif'; ctx.fillText('Daily Time Receipt', w/2, 65);
+      ctx.font = '18px Courier New, monospace'; ctx.fillStyle = '#555';
+      ctx.textAlign = 'left'; ctx.fillText(document.getElementById('rDate').textContent, 45, 115);
+      ctx.fillText('GENERATED', 45, 145);
+      ctx.textAlign = 'right'; ctx.fillText(document.getElementById('rDay').textContent, w-45, 115);
+      ctx.fillText(document.getElementById('rTime').textContent, w-45, 145);
+
+      let y = 195;
+      ctx.fillStyle = '#1a1a1a'; ctx.font = 'bold 21px Courier New, monospace';
+      projects.forEach((p, i) => {
+        ctx.textAlign = 'left'; ctx.fillText((i+1) + '. ' + p.name, 45, y);
+        ctx.textAlign = 'right'; ctx.fillText(formatTime(p.seconds), w-45, y);
+        y += 44;
+      });
+      y += 25;
+      ctx.font = 'bold 28px Courier New, monospace';
+      ctx.textAlign = 'left'; ctx.fillText('TOTAL', 45, y);
+      ctx.textAlign = 'right'; ctx.fillText(document.getElementById('rTotal').textContent, w-45, y);
+      y += 65;
+      ctx.font = 'italic 17px Courier New, monospace'; ctx.fillStyle = '#555'; ctx.textAlign = 'center';
+      ctx.fillText('DO MORE OF WHAT YOU LOVE!!', w/2, y);
+      ctx.font = '14px Courier New, monospace';
+      ctx.fillText('PRINTED WITH FUN ZERO ONE TASK TRACKER', w/2, y + 32);
+
+      const link = document.createElement('a');
+      link.download = 'FUN_ZERO_ONE_Receipt.png';
+      link.href = c.toDataURL('image/png');
+      link.click();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('connectBtn').addEventListener('click', toggleBLE);
+      document.getElementById('addBtn').addEventListener('click', addProject);
+      document.getElementById('resetBtn').addEventListener('click', resetTimers);
+      document.getElementById('clearWeekBtn').addEventListener('click', clearWeeklyHistory);
+      document.getElementById('downloadBtn').addEventListener('click', downloadReceipt);
+      document.getElementById('newProjInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') addProject();
+      });
+      logMsg("Loaded last saved task list.");
+      renderAll();
+    });
+  </script>
+</body>
+</html>
+
+
